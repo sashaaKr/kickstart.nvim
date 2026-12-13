@@ -941,9 +941,10 @@ require('lazy').setup({
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
     -- The `main` branch is the maintained rewrite (`master` is archived and its
-    -- query directives crash on Neovim 0.12). It needs the `tree-sitter` CLI to
-    -- build parsers, and it does not start highlighting by itself: see the
-    -- FileType autocmd below.
+    -- query directives crash on Neovim 0.12). Per its README it needs `curl`,
+    -- `tar`, a C compiler and `tree-sitter-cli` >= 0.26.1 (from your package
+    -- manager, not npm) to build parsers, and it enables nothing by itself:
+    -- highlighting and indent are started by the FileType autocmd below.
     branch = 'main',
     lazy = false,
     build = ':TSUpdate',
@@ -965,7 +966,14 @@ require('lazy').setup({
           end
 
           local function attach()
-            if not vim.api.nvim_buf_is_valid(buf) or not pcall(vim.treesitter.start, buf, lang) then
+            if not vim.api.nvim_buf_is_valid(buf) then
+              return
+            end
+            -- `vim.treesitter.start` turns regex syntax off, so only start it when
+            -- there are highlight queries; otherwise the buffer would end up with
+            -- no highlighting at all instead of falling back to regex syntax.
+            local ok, query = pcall(vim.treesitter.query.get, lang, 'highlights')
+            if not ok or not query or not pcall(vim.treesitter.start, buf, lang) then
               return
             end
             if ft == 'ruby' then
